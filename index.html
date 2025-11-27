@@ -2,11 +2,567 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Royal Teen Patti - Casino Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --felt-color: #2b5834;
+            --felt-dark: #1a3821;
+            --gold: #f1c40f;
+            --gold-dark: #b7950b;
+            --card-width: 90px;
+            --card-height: 126px;
+        }
+
+        * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            margin: 0;
+            padding: 0;
+            background: #111;
+            font-family: 'Roboto', sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* --- TABLE DESIGN --- */
+        .table-container {
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, var(--felt-color) 0%, var(--felt-dark) 80%);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: inset 0 0 100px #000;
+        }
+
+        .table-border {
+            position: absolute;
+            top: 20px; bottom: 20px; left: 20px; right: 20px;
+            border: 5px solid rgba(241, 196, 15, 0.2);
+            border-radius: 40px;
+            pointer-events: none;
+        }
+
+        /* --- GAME AREAS --- */
+        .cpu-area, .player-area {
+            height: 35%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .center-area {
+            height: 30%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* --- CARDS --- */
+        .hand {
+            display: flex;
+            gap: 10px;
+            perspective: 1000px;
+        }
+
+        .card {
+            width: var(--card-width);
+            height: var(--card-height);
+            position: relative;
+            transition: transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-style: preserve-3d;
+            cursor: pointer;
+        }
+
+        .card.dealt {
+            animation: dealCard 0.5s forwards;
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 5px;
+            background: white;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            font-family: 'Playfair Display', serif;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .card-face.front { transform: rotateY(180deg); }
+        .card-face.back {
+            background: linear-gradient(135deg, #a90329 0%, #8f0222 44%, #6d0019 100%);
+            border: 2px solid white;
+            background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.1) 0px, rgba(255,255,255,0.1) 10px, transparent 10px, transparent 20px);
+        }
+
+        .card.flipped { transform: rotateY(180deg); }
+        
+        .red { color: #d32f2f; }
+        .black { color: #212121; }
+        .suit-center { font-size: 2.5rem; align-self: center; margin-top: -10px; }
+
+        /* --- CHIPS & POT --- */
+        .pot-container {
+            background: rgba(0,0,0,0.5);
+            padding: 10px 30px;
+            border-radius: 50px;
+            border: 2px solid var(--gold);
+            color: var(--gold);
+            font-family: 'Playfair Display', serif;
+            font-size: 1.5rem;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            margin-bottom: 20px;
+        }
+
+        .chip-stack {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            color: white;
+            font-weight: bold;
+            background: rgba(0,0,0,0.6);
+            padding: 8px 15px;
+            border-radius: 20px;
+        }
+
+        /* --- CONTROLS --- */
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+            z-index: 10;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 50px;
+            font-weight: bold;
+            font-size: 1rem;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.2s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            color: white;
+        }
+
+        .btn:active { transform: scale(0.95); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .btn-bet { background: linear-gradient(to bottom, #2ecc71, #27ae60); }
+        .btn-fold { background: linear-gradient(to bottom, #e74c3c, #c0392b); }
+        .btn-show { background: linear-gradient(to bottom, #3498db, #2980b9); }
+        .btn-deal { background: linear-gradient(to bottom, var(--gold), var(--gold-dark)); color: black; }
+
+        /* --- UI OVERLAYS --- */
+        .status-badge {
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 5px 15px;
+            border-radius: 15px;
+            font-size: 0.9rem;
+            margin-bottom: 10px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .status-badge.visible { opacity: 1; }
+
+        .winner-overlay {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            background: rgba(0,0,0,0.9);
+            border: 4px solid var(--gold);
+            padding: 30px;
+            text-align: center;
+            border-radius: 20px;
+            z-index: 100;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none;
+        }
+        
+        .winner-overlay.active { transform: translate(-50%, -50%) scale(1); pointer-events: all; }
+        .winner-text { color: var(--gold); font-family: 'Playfair Display'; font-size: 2rem; margin-bottom: 10px; }
+        .hand-desc { color: white; font-size: 1.2rem; }
+
+        /* --- RESPONSIVE --- */
+        @media (max-width: 600px) {
+            :root { --card-width: 70px; --card-height: 98px; }
+            .btn { padding: 10px 20px; font-size: 0.9rem; }
+            .pot-container { font-size: 1.2rem; padding: 8px 20px; }
+        }
+    </style>
 </head>
 <body>
-    <h1>Welcome to Teenpati Game</h1>
-    <p>This is a simple Teenpati game interface.</p>
+
+<div class="table-container">
+    <div class="table-border"></div>
+
+    <!-- CPU AREA -->
+    <div class="cpu-area">
+        <div class="status-badge" id="cpu-status">CPU Thinking...</div>
+        <div class="hand" id="cpu-hand">
+            <!-- Cards injected via JS -->
+        </div>
+        <div class="chip-stack" style="top: 20px; right: 20px; bottom: auto;">CPU: $<span id="cpu-money">1000</span></div>
+    </div>
+
+    <!-- CENTER AREA -->
+    <div class="center-area">
+        <div class="pot-container">POT: $<span id="pot-amount">0</span></div>
+        <div class="status-badge visible" id="game-message">Press DEAL to start</div>
+        
+        <!-- Winner Overlay -->
+        <div class="winner-overlay" id="winner-modal">
+            <div class="winner-text" id="winner-title">YOU WIN!</div>
+            <div class="hand-desc" id="winner-hand">Pure Sequence</div>
+            <br>
+            <button class="btn btn-deal" onclick="game.resetGame()">New Hand</button>
+        </div>
+    </div>
+
+    <!-- PLAYER AREA -->
+    <div class="player-area">
+        <div class="chip-stack">You: $<span id="player-money">1000</span></div>
+        <div class="hand" id="player-hand">
+            <!-- Cards injected via JS -->
+        </div>
+        
+        <div class="controls" id="game-controls">
+            <button class="btn btn-fold" id="btn-fold" onclick="game.fold()">Fold</button>
+            <button class="btn btn-bet" id="btn-bet" onclick="game.bet()">Bet $50</button>
+            <button class="btn btn-show" id="btn-show" onclick="game.showdown()">Show</button>
+        </div>
+        
+        <div class="controls" id="start-controls">
+            <button class="btn btn-deal" onclick="game.startGame()">DEAL CARDS</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* --- CARD & DECK LOGIC --- */
+    const SUITS = ['♠', '♥', '♣', '♦'];
+    const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+    const VALUES = { '2':2, '3':3, '4':4, '5':5, '6':6, '7':7, '8':8, '9':9, '10':10, 'J':11, 'Q':12, 'K':13, 'A':14 };
+
+    class Card {
+        constructor(suit, rank) {
+            this.suit = suit;
+            this.rank = rank;
+            this.value = VALUES[rank];
+            this.color = (suit === '♥' || suit === '♦') ? 'red' : 'black';
+        }
+
+        getElement(isHidden = false) {
+            const div = document.createElement('div');
+            div.className = `card ${isHidden ? '' : 'flipped'}`;
+            div.innerHTML = `
+                <div class="card-face back"></div>
+                <div class="card-face front ${this.color}">
+                    <div style="align-self: flex-start;">${this.rank}</div>
+                    <div class="suit-center">${this.suit}</div>
+                    <div style="align-self: flex-end; transform: rotate(180deg);">${this.rank}</div>
+                </div>
+            `;
+            return div;
+        }
+    }
+
+    class Deck {
+        constructor() {
+            this.cards = [];
+            SUITS.forEach(suit => RANKS.forEach(rank => this.cards.push(new Card(suit, rank))));
+            this.shuffle();
+        }
+
+        shuffle() {
+            for (let i = this.cards.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [this.cards[i], this.cards[j]] = [this.cards[j], this.cards[i]];
+            }
+        }
+
+        deal() { return this.cards.pop(); }
+    }
+
+    /* --- TEEN PATTI EVALUATOR --- */
+    const HAND_TYPES = {
+        TRAIL: 6,       // Set (AAA)
+        PURE_SEQ: 5,    // Straight Flush
+        SEQ: 4,         // Straight
+        COLOR: 3,       // Flush
+        PAIR: 2,        // Pair
+        HIGH: 1         // High Card
+    };
+
+    function evaluateHand(cards) {
+        // Sort by value descending
+        const sorted = [...cards].sort((a, b) => b.value - a.value);
+        const v = sorted.map(c => c.value);
+        const s = sorted.map(c => c.suit);
+
+        const isFlush = s[0] === s[1] && s[1] === s[2];
+        const isSeq = (v[0] - v[1] === 1 && v[1] - v[2] === 1) || (v[0]===14 && v[1]===3 && v[2]===2); // A-2-3 handling
+        
+        let type, scoreName;
+
+        if (v[0] === v[1] && v[1] === v[2]) {
+            type = HAND_TYPES.TRAIL;
+            scoreName = "Trail (Set)";
+        } else if (isFlush && isSeq) {
+            type = HAND_TYPES.PURE_SEQ;
+            scoreName = "Pure Sequence";
+        } else if (isSeq) {
+            type = HAND_TYPES.SEQ;
+            scoreName = "Sequence";
+        } else if (isFlush) {
+            type = HAND_TYPES.COLOR;
+            scoreName = "Color (Flush)";
+        } else if (v[0] === v[1] || v[1] === v[2]) {
+            type = HAND_TYPES.PAIR;
+            scoreName = "Pair";
+        } else {
+            type = HAND_TYPES.HIGH;
+            scoreName = "High Card";
+        }
+
+        // Generate a numeric score for comparison: Type * 1M + HighCard * 10K + Mid * 100 + Low
+        // Note: A-2-3 sequence is treated as lowest pure/seq in some variations, but second highest in others. 
+        // For simplicity here: standard ranking.
+        const score = (type * 1000000) + (v[0] * 10000) + (v[1] * 100) + v[2];
+        return { type, score, name: scoreName, cards: sorted };
+    }
+
+    /* --- GAME ENGINE --- */
+    const game = {
+        deck: null,
+        playerHand: [],
+        cpuHand: [],
+        pot: 0,
+        playerMoney: 1000,
+        cpuMoney: 1000,
+        betAmount: 50,
+        isPlayerTurn: false,
+        gameActive: false,
+
+        ui: {
+            playerHand: document.getElementById('player-hand'),
+            cpuHand: document.getElementById('cpu-hand'),
+            pot: document.getElementById('pot-amount'),
+            playerMoney: document.getElementById('player-money'),
+            cpuMoney: document.getElementById('cpu-money'),
+            msg: document.getElementById('game-message'),
+            cpuStatus: document.getElementById('cpu-status'),
+            gameControls: document.getElementById('game-controls'),
+            startControls: document.getElementById('start-controls'),
+            modal: document.getElementById('winner-modal'),
+            modalTitle: document.getElementById('winner-title'),
+            modalDesc: document.getElementById('winner-hand'),
+            btnBet: document.getElementById('btn-bet'),
+            btnShow: document.getElementById('btn-show')
+        },
+
+        init() {
+            this.ui.gameControls.style.display = 'none';
+        },
+
+        startGame() {
+            if (this.playerMoney < this.betAmount || this.cpuMoney < this.betAmount) {
+                alert("Not enough money! Reload to restart.");
+                return;
+            }
+
+            // Reset State
+            this.gameActive = true;
+            this.deck = new Deck();
+            this.playerHand = [];
+            this.cpuHand = [];
+            this.pot = 0;
+            
+            this.ui.playerHand.innerHTML = '';
+            this.ui.cpuHand.innerHTML = '';
+            this.ui.modal.classList.remove('active');
+            this.ui.startControls.style.display = 'none';
+            this.ui.gameControls.style.display = 'flex';
+            this.ui.btnShow.disabled = true; // Cannot show immediately (Blind round logic simulated)
+            
+            // Ante Bet (Boot)
+            this.updateMoney('player', -this.betAmount);
+            this.updateMoney('cpu', -this.betAmount);
+            this.pot = this.betAmount * 2;
+            this.ui.pot.innerText = this.pot;
+
+            this.ui.msg.innerText = "Dealing Cards...";
+
+            // Deal Animation
+            setTimeout(() => this.dealCard('player'), 0);
+            setTimeout(() => this.dealCard('cpu'), 200);
+            setTimeout(() => this.dealCard('player'), 400);
+            setTimeout(() => this.dealCard('cpu'), 600);
+            setTimeout(() => this.dealCard('player'), 800);
+            setTimeout(() => this.dealCard('cpu'), 1000);
+
+            setTimeout(() => {
+                this.isPlayerTurn = true;
+                this.ui.msg.innerText = "Your Turn";
+                this.revealPlayerCards();
+            }, 1500);
+        },
+
+        dealCard(who) {
+            const card = this.deck.deal();
+            if (who === 'player') this.playerHand.push(card);
+            else this.cpuHand.push(card);
+
+            const el = card.getElement(who === 'cpu'); // CPU cards hidden
+            document.getElementById(`${who}-hand`).appendChild(el);
+            
+            // Trigger animation
+            setTimeout(() => el.classList.add('dealt'), 10);
+        },
+
+        revealPlayerCards() {
+            const cards = this.ui.playerHand.children;
+            Array.from(cards).forEach((c, i) => {
+                setTimeout(() => c.classList.add('flipped'), i * 100);
+            });
+            setTimeout(() => {
+                this.ui.btnShow.disabled = false;
+            }, 500);
+        },
+
+        updateMoney(who, amount) {
+            if (who === 'player') {
+                this.playerMoney += amount;
+                this.ui.playerMoney.innerText = this.playerMoney;
+            } else {
+                this.cpuMoney += amount;
+                this.ui.cpuMoney.innerText = this.cpuMoney;
+            }
+        },
+
+        bet() {
+            if (!this.isPlayerTurn) return;
+            if (this.playerMoney < this.betAmount) {
+                alert("All in!");
+                // Simplified: Showdown immediately
+                this.showdown();
+                return;
+            }
+
+            this.updateMoney('player', -this.betAmount);
+            this.pot += this.betAmount;
+            this.ui.pot.innerText = this.pot;
+            
+            this.isPlayerTurn = false;
+            this.ui.msg.innerText = "CPU Turn...";
+            this.ui.cpuStatus.classList.add('visible');
+
+            setTimeout(() => this.cpuTurn(), 1500);
+        },
+
+        fold() {
+            this.endGame('CPU');
+        },
+
+        cpuTurn() {
+            this.ui.cpuStatus.classList.remove('visible');
+            const cpuStats = evaluateHand(this.cpuHand);
+            
+            // Simple AI Logic
+            let action = 'call';
+            // Fold if terrible hand (High card < 7) and pot is big
+            if (cpuStats.type === HAND_TYPES.HIGH && cpuStats.cards[0].value < 7 && Math.random() > 0.8) {
+                action = 'fold';
+            }
+
+            if (action === 'fold') {
+                this.ui.msg.innerText = "CPU Folds";
+                setTimeout(() => this.endGame('Player'), 1000);
+            } else {
+                this.updateMoney('cpu', -this.betAmount);
+                this.pot += this.betAmount;
+                this.ui.pot.innerText = this.pot;
+                this.ui.msg.innerText = "CPU Calls. Your Turn.";
+                this.isPlayerTurn = true;
+            }
+        },
+
+        showdown() {
+            // Flip CPU Cards
+            const cpuCards = this.ui.cpuHand.children;
+            Array.from(cpuCards).forEach(c => c.classList.add('flipped'));
+
+            const pRes = evaluateHand(this.playerHand);
+            const cRes = evaluateHand(this.cpuHand);
+
+            let winner = '';
+            let reason = '';
+
+            if (pRes.score > cRes.score) {
+                winner = 'Player';
+                reason = `${pRes.name} beats ${cRes.name}`;
+            } else if (cRes.score > pRes.score) {
+                winner = 'CPU';
+                reason = `${cRes.name} beats ${pRes.name}`;
+            } else {
+                winner = 'Draw';
+                reason = "Identical Hands (Split Pot)";
+            }
+
+            setTimeout(() => this.endGame(winner, reason), 1000);
+        },
+
+        endGame(winner, reason = "Opponent Folded") {
+            this.gameActive = false;
+            this.ui.gameControls.style.display = 'none';
+
+            if (winner === 'Player') {
+                this.updateMoney('player', this.pot);
+                this.ui.modalTitle.innerText = "YOU WIN!";
+                this.ui.modalTitle.style.color = "#f1c40f";
+            } else if (winner === 'CPU') {
+                this.updateMoney('cpu', this.pot);
+                this.ui.modalTitle.innerText = "YOU LOSE";
+                this.ui.modalTitle.style.color = "#e74c3c";
+            } else {
+                // Draw
+                this.updateMoney('player', this.pot / 2);
+                this.updateMoney('cpu', this.pot / 2);
+                this.ui.modalTitle.innerText = "SPLIT POT";
+            }
+
+            this.ui.modalDesc.innerText = reason;
+            this.ui.modal.classList.add('active');
+        },
+
+        resetGame() {
+            this.ui.modal.classList.remove('active');
+            this.ui.startControls.style.display = 'flex';
+            this.ui.msg.innerText = "Press DEAL to start";
+        }
+    };
+
+    // Start
+    game.init();
+
+</script>
 </body>
 </html>
